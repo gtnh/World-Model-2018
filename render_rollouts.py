@@ -36,7 +36,7 @@ def save_episode_as_video(h5_path, episode_idx, output_dir='videos', fps=30, res
     video_path = os.path.join(output_dir, f"episode_{episode_idx}.mp4")
     
     # Get frame dimensions
-    height, width, channels = images[0].shape
+    height, width = images.shape[1:3]
     if resolution:
         width, height = resolution
     
@@ -47,12 +47,8 @@ def save_episode_as_video(h5_path, episode_idx, output_dir='videos', fps=30, res
     # Write each frame to the video
     print(f"Creating video for episode {episode_idx}...")
     for i, frame in enumerate(tqdm(images)):
-        # Add action and reward info as text overlay
-        frame_with_info = frame.copy()
-        
-        # Convert to BGR for OpenCV
-        frame_with_info = cv2.cvtColor(frame_with_info, cv2.COLOR_RGB2BGR)
-        
+        frame_with_info = cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
+
         # Resize if needed
         if resolution:
             frame_with_info = cv2.resize(frame_with_info, (width, height), interpolation=cv2.INTER_AREA)

@@ -33,7 +33,7 @@ from torch.utils.data import Dataset
 from torchvision import transforms
 
 class CarRacingDataset(Dataset):
-    def __init__(self, h5_path='car_racing_data.h5', transform=None, vae=None, device=None):
+    def __init__(self, h5_path='car_racing_data_128.h5', transform=None, vae=None, device=None):
         self.h5_path = h5_path
         self.transform = transform if transform is not None else transforms.ToTensor()
         self.vae = vae
@@ -375,7 +375,7 @@ import torch
 from tqdm import tqdm 
 import os 
 
-def train_model(mdnrnn, dataloader, optimizer, num_epochs, device, save=True, tau=1.0, name='memory', path='checkpoints'):
+def train_model(mdnrnn, dataloader, optimizer, num_epochs, device, save=True, tau=1.0, name='memory_grayscale', path='checkpoints'):
     """
     Train the MDN-RNN model.
     
@@ -443,7 +443,7 @@ def train_model(mdnrnn, dataloader, optimizer, num_epochs, device, save=True, ta
 
 # %%
 from torch.utils.data import DataLoader
-from utils import VAE
+from models.vae import VAE
 import torch 
 
 # Set up device
@@ -454,11 +454,11 @@ LATENT_DIM = 32
 ACTION_DIM = 3
 
 # Load the vision component (VAE)
-vae_model = VAE(3, LATENT_DIM).to(device)
-vae_model.load_state_dict(torch.load('models/vision_32.pth', map_location=device))
+vae_model = VAE(latent_dim=LATENT_DIM).to(device)
+vae_model.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', map_location=device))
 
 # Create dataset and dataloader
-dataset = CarRacingDataset(h5_path='car_racing_data_10k.h5', transform=None, vae=vae_model, device=device)
+dataset = CarRacingDataset(h5_path='car_racing_data_128.h5', transform=None, vae=vae_model, device=device)
 dataloader = DataLoader(dataset, shuffle=True, batch_size=1)
 
 # Training hyperparameters
@@ -475,18 +475,18 @@ optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
 
 # Train the model
 loss_history = train_model(model, dataloader, optimizer, num_epochs=EPOCHS, 
-                          device=device, save=True, tau=TAU, name='memory_256')
+                          device=device, save=True, tau=TAU, name='memory_grayscale')
 
 # %%
 # # Load model
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 model = MDNRNN(latent_dim=32, action_dim=3, hidden_dim=256, num_gaussians=5).to(device)
-model.load_state_dict(torch.load('checkpoints/memory.pth', weights_only=False))
+model.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', weights_only=False))
 
 
 from models.vae import VAE
-vae_model = VAE(3, 32).to(device)
-vae_model.load_state_dict(torch.load('checkpoints/vae.pth', weights_only=False))
+vae_model = VAE(latent_dim=32).to(device)
+vae_model.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', weights_only=False))
 
 # %% [markdown]
 # ## **4. Model Visualization**
@@ -510,6 +510,7 @@ import cv2
 transform = transforms.Compose([
     transforms.Lambda(lambda img: img[:-12, :, :]),  # Crop the bottom 12 pixels
     transforms.ToPILImage(),                         # Convert to PIL image
+    transforms.Grayscale(),
     transforms.Resize((96, 96), transforms.InterpolationMode.LANCZOS),  # Resize
     transforms.ToTensor()                            # Convert to tensor and scale to [0,1]
 ])
@@ -594,19 +595,19 @@ def run_car_racing_rnn_mda(env_name, vae_model, mdnrnn, transform, device, scale
         cnt+=1
         
         # Prepare images for display
-        reconstructed = (reconstructed.squeeze(0).permute(2, 1, 0).cpu().numpy() * 255).astype(np.uint8)
-        obs = (obs_tensor.squeeze(0).permute(2, 1, 0).cpu().numpy() * 255).astype(np.uint8)
+        reconstructed = (reconstructed.squeeze(0).squeeze(0).cpu().numpy().T * 255).astype(np.uint8)
+        obs = (obs_tensor.squeeze(0).squeeze(0).cpu().numpy().T * 255).astype(np.uint8)
         
         # Concatenate original and reconstructed images
         full_image = np.concatenate((obs, reconstructed), axis=0)
         full_image_resized = cv2.resize(full_image, (resolution[1], resolution[0]), interpolation=cv2.INTER_LINEAR)
         
         if save_video and video_writer is not None:
-            video_writer.write(cv2.cvtColor(full_image_resized.transpose(1, 0, 2), cv2.COLOR_RGB2BGR))
+            video_writer.write(cv2.cvtColor(full_image_resized.T, cv2.COLOR_GRAY2BGR))
 
         # Display the combined image
         clock.tick(30)
-        pygame.surfarray.blit_array(screen, full_image_resized)
+        pygame.surfarray.blit_array(screen, cv2.cvtColor(full_image_resized, cv2.COLOR_GRAY2RGB))
         pygame.display.flip()
         
         if done:
@@ -710,14 +711,14 @@ def run_car_racing_rnn_mda(env_name, vae_model, mdnrnn, transform, device, scale
         cnt += 1
         
         # Prepare the reconstructed image for display
-        reconstructed = (reconstructed.squeeze(0).permute(2, 1, 0).cpu().numpy() * 255).astype(np.uint8)
-        reconstructed_resized = cv2.resize(reconstructed, (resolution[0], resolution[1]))
+        reconstructed = (reconstructed.squeeze(0).squeeze(0).cpu().numpy().T * 255).astype(np.uint8)
+        reconstructed_resized = cv2.resize(reconstructed, (resolution[1], resolution[0]))
 
         if save_video and video_writer is not None:
-            video_writer.write(cv2.cvtColor(reconstructed_resized.transpose(1, 0, 2), cv2.COLOR_RGB2BGR))
+            video_writer.write(cv2.cvtColor(reconstructed_resized.T, cv2.COLOR_GRAY2BGR))
 
         # Display only the reconstructed image
-        pygame.surfarray.blit_array(screen, reconstructed_resized)
+        pygame.surfarray.blit_array(screen, cv2.cvtColor(reconstructed_resized, cv2.COLOR_GRAY2RGB))
         pygame.display.flip()
         
         if done:

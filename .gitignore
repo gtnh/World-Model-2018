@@ -1,2 +1,8 @@
 /latent_space_aniamtion.py
 /videos
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+/temp_episodes_data
+/car_racing_data_128.h5
+car_racing_data.h5

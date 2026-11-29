@@ -26,18 +26,28 @@ This project implements the complete World Models architecture for the CarRacing
 
 
 
-## Interactive Notebooks
+## Implementation
 ---
 
-The implementation is organized into interactive notebooks that explain each component:
+The implementation is organized into workflows and interactive notebooks:
 
-| Notebook | Description |
+| Component | Description |
 |----------|-------------|
-| [1-Rollouts.ipynb](1-Rollouts.ipynb) | Generating dataset from environment interactions |
+| [1-Rollouts](1-Rollouts/) | Spawn-safe rollout collection, merging, and visualization |
 | [2-Vision (VAE).ipynb](2-Vision%20(VAE).ipynb) | Training the Variational Autoencoder |
 | [3-Memory (rnn-mdn).ipynb](3-Memory%20(rnn-mdn).ipynb) | Building the MDN-RNN predictive model |
 | [4-Controller (C).ipynb](4-Controller%20(C).ipynb) | Evolutionary training of the controller |
 | [5-Videos.ipynb](5-Videos.ipynb) | Generating videos of model performance |
+
+The rollout workflow lives in [1-Rollouts](1-Rollouts/). Reusable logic is kept
+in side-effect-free modules because multiprocessing sends worker functions to
+child processes by reference. Guarded command-line entry points work with the
+`spawn` start method used by macOS and Windows.
+
+Rollouts and the Vision model use single-channel grayscale frames. Train
+Vision, Memory, and Controller in order to produce the `*_grayscale.pth`
+checkpoints used by the visualization notebooks. The bundled checkpoints
+were trained on RGB observations.
 
 ## Features
 ---
@@ -45,7 +55,6 @@ The implementation is organized into interactive notebooks that explain each com
 - **Pure PyTorch** implementation with clean, commented code
 - **Interactive Visualization** of latent space and model predictions
 - **End-to-End Pipeline** from data collection to agent training
-- **Pre-trained Models** included in `checkpoints/` directory
 - **Modular Design** allowing for experimentation with architectures
 
 ## Visualizations

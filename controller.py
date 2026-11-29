@@ -33,13 +33,13 @@ HIDDEN_DIM = 256
 NUM_GAUSSIANS = 5
 
 # VAE model
-vision = VAE(3, LATENT_DIM).to(device)
-vision.load_state_dict(torch.load('checkpoints/vae.pth', weights_only=False))
+vision = VAE(latent_dim=LATENT_DIM).to(device)
+vision.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', weights_only=False))
 vision.eval()
 
 # LSTM-MDN model
 memory = MDNRNN(latent_dim=LATENT_DIM, action_dim=3, hidden_dim=HIDDEN_DIM, num_gaussians=NUM_GAUSSIANS).to(device)
-memory.load_state_dict(torch.load('checkpoints/memory.pth', weights_only=False))
+memory.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', weights_only=False))
 memory.eval()
 
 # %% [markdown]
@@ -189,6 +189,7 @@ def create_vector_envs(num_envs):
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torchvision.transforms.functional import rgb_to_grayscale
 
 def encode_obs_batch(obs_batch, size=(96, 96), device='cuda'):
     """
@@ -204,7 +205,7 @@ def encode_obs_batch(obs_batch, size=(96, 96), device='cuda'):
     """
     # Convert to tensor and normalize
     obs_tensor = torch.as_tensor(obs_batch, dtype=torch.float32, device=device)
-    obs_tensor = obs_tensor.permute(0, 3, 1, 2) / 255.0
+    obs_tensor = rgb_to_grayscale(obs_tensor.permute(0, 3, 1, 2)) / 255.0
     
     # Crop and resize images
     obs_tensor = obs_tensor[:, :, :-12, :]  # Remove bottom status bar
@@ -229,7 +230,7 @@ def decode_obs(z):
     """
     with torch.no_grad():
         obs_recon = vision.decode(z)
-    return obs_recon.squeeze(0).permute(1, 2, 0).cpu().detach().numpy()
+    return obs_recon.squeeze(0).squeeze(0).cpu().detach().numpy()
 
 # %%
 def process_actions(controllers, x):
@@ -385,7 +386,7 @@ def train_cma_es(controller_class, memory, max_generations=100, max_steps=1000,
     }
     
     # Create directory for checkpoints
-    os.makedirs('checkpoints/cma', exist_ok=True)
+    os.makedirs('checkpoints/cma_grayscale', exist_ok=True)
 
     # Load existing model if continuing training, otherwise start fresh
     controller = Controller(state_dim=LATENT_DIM + HIDDEN_DIM, 
@@ -440,8 +441,8 @@ def train_cma_es(controller_class, memory, max_generations=100, max_steps=1000,
                 torch.tensor(es.result.xbest, dtype=torch.float32).to(device),
                 best_controller.parameters())
             torch.save(best_controller.state_dict(), 
-                      f'checkpoints/cma/controller_{generation}.pth')
-            pd.DataFrame(metrics).to_csv(f"checkpoints/cma/cma_es_metrics.csv")
+                      f'checkpoints/cma_grayscale/controller_{generation}.pth')
+            pd.DataFrame(metrics).to_csv(f"checkpoints/cma_grayscale/cma_es_metrics.csv")
             print('--Checkpoint: best controller saved')
     
     # Save final model
@@ -450,7 +451,7 @@ def train_cma_es(controller_class, memory, max_generations=100, max_steps=1000,
     torch.nn.utils.vector_to_parameters(
         torch.tensor(es.result.xbest, dtype=torch.float32).to(device),
         best_controller.parameters())
-    torch.save(best_controller.state_dict(), f'checkpoints/controller.pth')
+    torch.save(best_controller.state_dict(), f'checkpoints/controller_grayscale.pth')
     return es, metrics, es.result.xbest
 
 # %%
@@ -496,12 +497,12 @@ def plot_cma_es_results(metrics, colors=['#86D293', '#FFCF96', '#FF8080'], metri
     fig.show()
 
 # %%
-metrics = pd.read_csv('checkpoints/cma/cma_es_metrics.csv')
+metrics = pd.read_csv('checkpoints/cma_grayscale/cma_es_metrics.csv')
 plot_cma_es_results(metrics, colors=['#86D293', '#FFCF96', '#FF8080'], metric_columns=['best_reward', 'mean_reward', 'worst_reward'])
 
 # %%
 controller = Controller(state_dim=LATENT_DIM + HIDDEN_DIM, action_dim=ACTION_DIM).to(device)
-controller.load_state_dict(torch.load('checkpoints/controller.pth', weights_only=True))
+controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', weights_only=True))
 
 # %%
 import numpy as np
@@ -604,7 +605,7 @@ def final_evaluation(controller_class, best_solution, memory,
 
 # Load the best controller
 controller = Controller(LATENT_DIM+HIDDEN_DIM, ACTION_DIM).to(device)
-controller.load_state_dict(torch.load('checkpoints/controller.pth', weights_only=True))
+controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', weights_only=True))
 
 # Extract controller parameters
 controller_best_solution = parameters_to_vector(

@@ -3,13 +3,13 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 class VAE(nn.Module):
-    def __init__(self, image_channels=3, latent_dim=32):
+    def __init__(self, image_channels=1, latent_dim=32):
         super(VAE, self).__init__()
         self.latent_dim = latent_dim
         
         # Encoder
         self.encoder = nn.Sequential(
-            # Input: 3 x 96 x 96
+            # Input: 1 x 96 x 96
             nn.Conv2d(image_channels, 32, kernel_size=4, stride=2, padding=1),
             nn.ReLU(),
             
