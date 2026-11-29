@@ -34,12 +34,12 @@ NUM_GAUSSIANS = 5
 
 # VAE model
 vision = VAE(latent_dim=LATENT_DIM).to(device)
-vision.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', weights_only=False))
+vision.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', map_location=device, weights_only=False))
 vision.eval()
 
 # LSTM-MDN model
 memory = MDNRNN(latent_dim=LATENT_DIM, action_dim=3, hidden_dim=HIDDEN_DIM, num_gaussians=NUM_GAUSSIANS).to(device)
-memory.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', weights_only=False))
+memory.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', map_location=device, weights_only=False))
 memory.eval()
 
 # %% [markdown]
@@ -191,18 +191,21 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torchvision.transforms.functional import rgb_to_grayscale
 
-def encode_obs_batch(obs_batch, size=(96, 96), device='cuda'):
+def encode_obs_batch(obs_batch, size=(96, 96), device=None):
     """
     Preprocess and encode a batch of observations to latent vectors.
     
     Args:
         obs_batch (numpy.ndarray): Batch of observations from environments
         size (tuple): Target size for image preprocessing
-        device (str): Device for computation ('cuda' or 'cpu')
+        device: Computation device. Defaults to the Vision model's device.
         
     Returns:
         torch.Tensor: Batch of latent vectors
     """
+    if device is None:
+        device = next(vision.parameters()).device
+
     # Convert to tensor and normalize
     obs_tensor = torch.as_tensor(obs_batch, dtype=torch.float32, device=device)
     obs_tensor = rgb_to_grayscale(obs_tensor.permute(0, 3, 1, 2)) / 255.0
@@ -296,7 +299,7 @@ def evaluate_policies(solutions, controller_class, max_steps, memory):
     obs, _ = envs.reset()
 
     # Initialize hidden states for all policies
-    hidden = memory.rnn.init_hidden(num_policies, 'cuda')
+    hidden = memory.rnn.init_hidden(num_policies, next(memory.parameters()).device)
     
     # Track rewards and completion status
     cumulative_rewards = np.zeros(num_policies)
@@ -502,7 +505,7 @@ plot_cma_es_results(metrics, colors=['#86D293', '#FFCF96', '#FF8080'], metric_co
 
 # %%
 controller = Controller(state_dim=LATENT_DIM + HIDDEN_DIM, action_dim=ACTION_DIM).to(device)
-controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', weights_only=True))
+controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', map_location=device, weights_only=True))
 
 # %%
 import numpy as np
@@ -605,7 +608,7 @@ def final_evaluation(controller_class, best_solution, memory,
 
 # Load the best controller
 controller = Controller(LATENT_DIM+HIDDEN_DIM, ACTION_DIM).to(device)
-controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', weights_only=True))
+controller.load_state_dict(torch.load('checkpoints/controller_grayscale.pth', map_location=device, weights_only=True))
 
 # Extract controller parameters
 controller_best_solution = parameters_to_vector(

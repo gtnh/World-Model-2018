@@ -481,12 +481,12 @@ loss_history = train_model(model, dataloader, optimizer, num_epochs=EPOCHS,
 # # Load model
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 model = MDNRNN(latent_dim=32, action_dim=3, hidden_dim=256, num_gaussians=5).to(device)
-model.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', weights_only=False))
+model.load_state_dict(torch.load('checkpoints/memory_grayscale.pth', map_location=device, weights_only=False))
 
 
 from models.vae import VAE
 vae_model = VAE(latent_dim=32).to(device)
-vae_model.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', weights_only=False))
+vae_model.load_state_dict(torch.load('checkpoints/vae_grayscale.pth', map_location=device, weights_only=False))
 
 # %% [markdown]
 # ## **4. Model Visualization**
